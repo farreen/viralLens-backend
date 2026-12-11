@@ -1,0 +1,173 @@
+// generator client {
+//   provider = "prisma-client"
+//   output   = "../src/generated/prisma"
+// }
+
+// datasource db {
+//   provider = "postgresql"
+//   url      = env("DATABASE_URL")
+// }
+
+// model chats {
+//   id         String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+//   user_id    String
+//   title      String?    @default("New conversation")
+//   created_at DateTime?  @default(now()) @db.Timestamptz(6)
+//   messages   messages[]
+
+//   @@index([user_id])
+// }
+
+// model document_chunks {
+//   id                String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+//   version_id        String                 @db.Uuid
+//   content           String
+//   page_number       Int?
+//   chunk_index       Int
+//   embedding         Unsupported("vector")?
+//   created_at        DateTime?              @default(now()) @db.Timestamptz(6)
+//   document_versions document_versions      @relation(fields: [version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+//   @@unique([version_id, chunk_index])
+//   @@index([version_id], map: "chunks_version_id_idx")
+// }
+
+// model document_versions {
+//   id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+//   document_id     String            @db.Uuid
+//   version_number  Int
+//   storage_key     String
+//   status          String            @default("processing")
+//   created_at      DateTime?         @default(now()) @db.Timestamptz(6)
+//   document_chunks document_chunks[]
+//   documents       documents         @relation(fields: [document_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+//   @@unique([document_id, version_number])
+// }
+
+// model documents {
+//   id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+//   user_id            String
+//   filename           String
+//   status             String              @default("processing")
+//   current_version_id String?             @db.Uuid
+//   created_at         DateTime?           @default(now()) @db.Timestamptz(6)
+//   updated_at         DateTime?           @default(now()) @db.Timestamptz(6)
+//   document_versions  document_versions[]
+
+//   @@index([user_id])
+// }
+
+// model messages {
+//   id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+//   chat_id    String    @db.Uuid
+//   role       String
+//   content    String
+//   created_at DateTime? @default(now()) @db.Timestamptz(6)
+//   chats      chats     @relation(fields: [chat_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+// }
+
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+}
+
+model chats {
+  id         String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id    String
+  document_id String  @db.Uuid
+  title      String    @default("New conversation")
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  documents  documents @relation(fields: [document_id], references: [id], onDelete: Cascade)
+  messages   messages[]
+
+  @@index([user_id])
+  @@index([document_id])
+}
+
+model document_chunks {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version_id        String            @db.Uuid
+  content           String            @db.Text
+  page_number       Int
+  chunk_index       Int
+  token_count       Int?
+  embedding         Unsupported("vector(1536)")?
+  created_at        DateTime          @default(now()) @db.Timestamptz(6)
+
+  document_versions document_versions @relation(fields: [version_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@unique([version_id, chunk_index])
+  @@index([version_id], map: "chunks_version_id_idx")
+}
+
+model document_versions {
+  id              String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  document_id     String           @db.Uuid
+  version_number  Int
+  storage_key     String           @unique
+  file_size       Int
+  checksum        String?
+  page_count      Int?
+  status          ProcessingStatus @default(PENDING)
+  created_at      DateTime         @default(now()) @db.Timestamptz(6)
+  updated_at      DateTime         @updatedAt @db.Timestamptz(6)
+
+  document_chunks document_chunks[]
+  documents       documents         @relation("DocumentVersions", fields: [document_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  current_for     documents?        @relation("CurrentVersion")
+
+  @@unique([document_id, version_number])
+  @@unique([id, document_id])
+}
+
+model documents {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id            String
+  filename           String
+  mime_type          String              @default("application/pdf")
+  status             ProcessingStatus    @default(PENDING)
+  current_version_id String?             @unique @db.Uuid
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime            @updatedAt @db.Timestamptz(6)
+
+  document_versions  document_versions[] @relation("DocumentVersions")
+  current_version    document_versions?  @relation("CurrentVersion", fields: [current_version_id], references: [id], onDelete: SetNull)
+  chats              chats[]
+
+  @@index([user_id])
+  @@index([user_id, updated_at])
+}
+
+model messages {
+  id         String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  chat_id    String      @db.Uuid
+  role       MessageRole
+  content    String      @db.Text
+  citations  Json?
+  created_at DateTime    @default(now()) @db.Timestamptz(6)
+
+  chats      chats       @relation(fields: [chat_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@index([chat_id, created_at])
+}
