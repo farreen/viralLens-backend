@@ -5,6 +5,7 @@ import { clerkMiddleware, getAuth } from "@clerk/express";
 import { requireAuth } from "./middleware/auth.js";
 import { upload } from "./middleware/upload.js";
 import { extractPdfText } from "./services/pdf.service.js";
+import { createChunks } from "./services/chunk.service.js";
 dotenv.config();
 
 const app = express();
@@ -67,14 +68,16 @@ app.post(
       }
 
       const pages = await extractPdfText(req.file.buffer);
-
+      // Divide extracted PDF text into smaller chunks
+      const chunks = createChunks(pages, 500, 100);
       res.json({
         success: true,
         message: "PDF uploaded and processed successfully!",
         filename: req.file.originalname,
         fileSize: req.file.size,
         totalPages: pages.length,
-        pages,
+        totalChunks: chunks.length,
+        chunks,
       });
     } catch (error) {
       console.error("PDF processing failed:", error);
