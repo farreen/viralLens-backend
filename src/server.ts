@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { clerkMiddleware, getAuth } from "@clerk/express";
 import { requireAuth } from "./middleware/auth.js";
 import documentsRoutes from "./routes/documents.route.js";
+import chatRoutes from "./routes/chat.routes.js";
 dotenv.config();
 
 const app = express();
@@ -35,6 +36,7 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 // Document APIs
 app.use("/api/documents", documentsRoutes);
+app.use("/api", chatRoutes);
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
