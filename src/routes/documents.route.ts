@@ -7,7 +7,7 @@ import { uploadDocument } from "../controllers/documents.controller.js";
 const router = Router();
 
 router.post(
-  "/upload-test",
+  "/upload",
   requireAuth,
   upload.single("file"),
   uploadDocument
