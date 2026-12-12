@@ -21,7 +21,7 @@ export async function saveDocument({
   chunks,
 }: SaveDocumentParams) {
   return prisma.$transaction(async (tx) => {
-    // 1. Create the document
+    // 1. Create document with processing status
     const document = await tx.documents.create({
       data: {
         user_id: userId,
@@ -30,7 +30,7 @@ export async function saveDocument({
       },
     });
 
-    // 2. Create its first version
+    // 2. Create document version
     const version = await tx.document_versions.create({
       data: {
         document_id: document.id,
@@ -40,7 +40,7 @@ export async function saveDocument({
       },
     });
 
-    // 3. Save all extracted chunks
+    // 3. Save extracted chunks
     if (chunks.length > 0) {
       await tx.document_chunks.createMany({
         data: chunks.map((chunk) => ({
@@ -52,26 +52,38 @@ export async function saveDocument({
       });
     }
 
-    // 4. Mark the version and document as ready
-    await tx.document_versions.update({
-      where: { id: version.id },
-      data: { status: "ready" },
-    });
-
-    const updatedDocument = await tx.documents.update({
+    // 4. Set current version, but keep processing status
+    await tx.documents.update({
       where: { id: document.id },
       data: {
         current_version_id: version.id,
-        status: "ready",
       },
     });
 
     return {
-      documentId: updatedDocument.id,
+      documentId: document.id,
       versionId: version.id,
-      filename: updatedDocument.filename,
+      filename: document.filename,
       totalChunks: chunks.length,
-      status: updatedDocument.status,
+      status: "processing",
     };
+  });
+}
+
+// Mark document ready after embeddings are saved
+export async function markDocumentReady(
+  documentId: string,
+  versionId: string,
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.document_versions.update({
+      where: { id: versionId },
+      data: { status: "ready" },
+    });
+
+    return tx.documents.update({
+      where: { id: documentId },
+      data: { status: "ready" },
+    });
   });
 }

@@ -1,52 +1,15 @@
-// import type { Request, Response } from "express";
-// import { extractPdfText } from "../services/pdf.service.js";
-// import { createChunks } from "../services/chunk.service.js";
-
-// export async function uploadDocument(req: Request, res: Response) {
-//   try {
-//     if (!req.file) {
-//       res.status(400).json({
-//         success: false,
-//         message: "Please upload a PDF file",
-//       });
-//       return;
-//     }
-
-//     const pages = await extractPdfText(req.file.buffer);
-//     const chunks = createChunks(pages, 500, 100);
-
-//     res.status(200).json({
-//       success: true,
-//       message: "PDF uploaded and processed successfully!",
-//       filename: req.file.originalname,
-//       fileSize: req.file.size,
-//       totalPages: pages.length,
-//       totalChunks: chunks.length,
-//       chunks,
-//     });
-//   } catch (error) {
-//     console.error("PDF processing failed:", error);
-
-//     res.status(500).json({
-//       success: false,
-//       message: "Failed to process PDF",
-//     });
-//   }
-// }
-
-
-
 import type { Request, Response } from "express";
 import { extractPdfText } from "../services/pdf.service.js";
 import { createChunks } from "../services/chunk.service.js";
 import { savePdfFile } from "../services/document-storage.service.js";
-import { saveDocument } from "../services/document-persistence.service.js";
+import {
+  saveDocument,
+  markDocumentReady,
+} from "../services/document-persistence.service.js";
+import { saveChunkEmbeddings } from "../services/vector-storage.service.js";
 
 export async function uploadDocument(req: Request, res: Response) {
-  let storageKey: string | undefined;
-
   try {
-    // 1. Check whether a file was uploaded
     if (!req.file) {
       res.status(400).json({
         success: false,
@@ -55,7 +18,6 @@ export async function uploadDocument(req: Request, res: Response) {
       return;
     }
 
-    // 2. Get the authenticated Clerk user ID
     const userId = res.locals.userId as string;
 
     if (!userId) {
@@ -66,10 +28,10 @@ export async function uploadDocument(req: Request, res: Response) {
       return;
     }
 
-    // 3. Extract text from the PDF
+    // 1. Extract PDF text
     const pages = await extractPdfText(req.file.buffer);
 
-    // 4. Create text chunks
+    // 2. Create chunks
     const chunks = createChunks(pages, 500, 100);
 
     if (chunks.length === 0) {
@@ -80,10 +42,10 @@ export async function uploadDocument(req: Request, res: Response) {
       return;
     }
 
-    // 5. Save the original PDF
-    storageKey = await savePdfFile(req.file);
+    // 3. Save original PDF
+    const storageKey = await savePdfFile(req.file);
 
-    // 6. Save document, version and chunks in PostgreSQL
+    // 4. Save document and chunks as processing
     const savedDocument = await saveDocument({
       userId,
       filename: req.file.originalname,
@@ -91,11 +53,28 @@ export async function uploadDocument(req: Request, res: Response) {
       chunks,
     });
 
-    // 7. Return success response
+    // 5. Generate and save embeddings
+    await saveChunkEmbeddings(
+      savedDocument.versionId,
+      chunks.map((chunk) => ({
+        content: chunk.content,
+        page_number: chunk.pageNumber,
+        chunk_index: chunk.chunkIndex,
+      })),
+    );
+
+    // 6. Mark document ready
+    await markDocumentReady(
+      savedDocument.documentId,
+      savedDocument.versionId,
+    );
+
+    // 7. Return response
     res.status(201).json({
       success: true,
-      message: "PDF uploaded and saved successfully!",
+      message: "PDF uploaded and processed successfully!",
       ...savedDocument,
+      status: "ready",
       totalPages: pages.length,
       fileSize: req.file.size,
     });
@@ -104,8 +83,7 @@ export async function uploadDocument(req: Request, res: Response) {
 
     res.status(500).json({
       success: false,
-      message: "Failed to upload and save document.",
+      message: "Failed to upload and process document.",
     });
   }
 }
-
