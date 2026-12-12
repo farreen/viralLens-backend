@@ -3,7 +3,8 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { clerkMiddleware, getAuth } from "@clerk/express";
 import { requireAuth } from "./middleware/auth.js";
-
+import { upload } from "./middleware/upload.js";
+import { extractPdfText } from "./services/pdf.service.js";
 dotenv.config();
 
 const app = express();
@@ -51,6 +52,40 @@ app.get("/api/me", requireAuth, (req, res) => {
   });
 });
 
+app.post(
+  "/api/documents/upload-test",
+  requireAuth,
+  upload.single("file"),
+  async (req, res) => {
+    console.log("file_data", req)
+    try {
+      if (!req.file) {
+        return res.status(400).json({
+          success: false,
+          message: "Please upload a PDF file",
+        });
+      }
+
+      const pages = await extractPdfText(req.file.buffer);
+
+      res.json({
+        success: true,
+        message: "PDF uploaded and processed successfully!",
+        filename: req.file.originalname,
+        fileSize: req.file.size,
+        totalPages: pages.length,
+        pages,
+      });
+    } catch (error) {
+      console.error("PDF processing failed:", error);
+
+      res.status(500).json({
+        success: false,
+        message: "Failed to process PDF",
+      });
+    }
+  }
+);
 const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () => {
