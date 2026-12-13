@@ -10,7 +10,6 @@ The goal is to provide answers grounded in the uploaded documents rather than re
 
 - **Frontend:** https://virallens.vercel.app
 - **Backend:** https://virallens-backend-0b44a.containers.snapdeploy.app
-- **GitHub:** Add your repository URL here.
 
 ## Features
 
