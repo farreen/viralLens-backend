@@ -1,32 +1,38 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
-import { clerkMiddleware, getAuth } from "@clerk/express";
+import { clerkMiddleware } from "@clerk/express";
 import { requireAuth } from "./middleware/auth.js";
 import documentsRoutes from "./routes/documents.route.js";
 import chatRoutes from "./routes/chat.routes.js";
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Clerk middleware first
+const frontendUrl = process.env.FRONTEND_URL;
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  ...(frontendUrl ? [frontendUrl.replace(/\/$/, "")] : []),
+];
+
+// CORS must run before Clerk middleware
 app.use(
-  clerkMiddleware({
-    authorizedParties: ["http://localhost:3000"],
+  cors({
+    origin: allowedOrigins,
+    credentials: true,
   })
 );
 
+// Clerk middleware
 app.use(
-  cors({
-    origin: "http://localhost:3000",
-    credentials: true,
+  clerkMiddleware({
+    authorizedParties: allowedOrigins,
   })
 );
 
 app.use(express.json());
 
-// Protected API
 app.get("/api/me", requireAuth, (req, res) => {
   res.json({
     success: true,
@@ -34,7 +40,6 @@ app.get("/api/me", requireAuth, (req, res) => {
   });
 });
 
-// Document APIs
 app.use("/api/documents", documentsRoutes);
 app.use("/api", chatRoutes);
 
