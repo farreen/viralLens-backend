@@ -1,7 +1,7 @@
 
 import { Router } from "express";
-import { askDocumentController } from "../controllers/chat.controller.js";
-import { requireAuth } from "../middleware/auth.js";
+import { askDocumentController } from "../controllers/chat.controller.ts";
+import { requireAuth } from "../middleware/auth.ts";
 
 const router = Router();
 

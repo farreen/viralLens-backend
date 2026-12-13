@@ -1,12 +1,12 @@
 import type { Request, Response } from "express";
-import { extractPdfText } from "../services/pdf.service.js";
-import { createChunks } from "../services/chunk.service.js";
-import { savePdfFile } from "../services/document-storage.service.js";
+import { extractPdfText } from "../services/pdf.service.ts";
+import { createChunks } from "../services/chunk.service.ts";
+import { savePdfFile } from "../services/document-storage.service.ts";
 import {
   saveDocument,
   markDocumentReady,
-} from "../services/document-persistence.service.js";
-import { saveChunkEmbeddings } from "../services/vector-storage.service.js";
+} from "../services/document-persistence.service.ts";
+import { saveChunkEmbeddings } from "../services/vector-storage.service.ts";
 
 export async function uploadDocument(req: Request, res: Response) {
   try {

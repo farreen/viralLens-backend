@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma.js";
-import { generateEmbedding } from "./embedding.service.js";
+import { prisma } from "../lib/prisma.ts";
+import { generateEmbedding } from "./embedding.service.ts";
 
 export interface RetrievedChunk {
   content: string;

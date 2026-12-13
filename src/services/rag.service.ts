@@ -1,5 +1,5 @@
-import { searchSimilarChunks } from "./vector-search.service.js";
-import { generateAnswer } from "./llm.service.js";
+import { searchSimilarChunks } from "./vector-search.service.ts";
+import { generateAnswer } from "./llm.service.ts";
 
 interface AskDocumentParams {
   question: string;

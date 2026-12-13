@@ -1,7 +1,7 @@
 
 import type { Request, Response } from "express";
-import { prisma } from "../lib/prisma.js";
-import { askDocument } from "../services/rag.service.js";
+import { prisma } from "../lib/prisma.ts";
+import { askDocument } from "../services/rag.service.ts";
 
 export async function askDocumentController(
   req: Request,
