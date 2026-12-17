@@ -42,6 +42,12 @@ app.get("/api/me", requireAuth, (req, res) => {
 
 app.use("/api/documents", documentsRoutes);
 app.use("/api", chatRoutes);
+app.get("/", (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: "ViralLens backend is running!",
+  });
+});
 
 app.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
